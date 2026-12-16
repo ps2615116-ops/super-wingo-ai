@@ -1,0 +1,216 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUPER WINGO AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#08111f;color:#f3f7ff;font-family:Arial;padding:15px}
+main{max-width:850px;margin:auto}
+header{text-align:center;padding:15px}
+h1{color:#54a8ff;margin:5px}
+.panel{background:#111d32;border:1px solid #263852;border-radius:14px;padding:15px;margin:13px 0}
+h2{font-size:17px;margin-top:0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#0a1729;padding:13px;border-radius:10px}
+.stat b{display:block;font-size:27px;margin-top:7px}
+.muted{color:#9eb0c8;font-size:12px}
+input,button{padding:12px;border-radius:9px;border:1px solid #344762;background:#0a1729;color:white;font-size:15px}
+input{width:100%;margin:6px 0}
+button{background:#1769b2;border:0;font-weight:bold;cursor:pointer}
+button.danger{background:#a83248}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.number{background:#192b49;text-align:center;padding:12px;border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{text-align:left;padding:9px 4px;border-bottom:1px solid #344762}
+.scroll{overflow:auto;max-height:300px}
+.good{color:#20c889}
+.bad{color:#ff7084}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>SUPER WINGO AI</h1>
+<p class="muted">Wingo Statistics & Prediction Testing</p>
+</header>
+
+<div class="panel">
+<h2>DASHBOARD</h2>
+<div class="stats">
+<div class="stat">कुल रिकॉर्ड<b id="total">0</b></div>
+<div class="stat">BIG (5-9)<b id="big">0</b></div>
+<div class="stat">SMALL (0-4)<b id="small">0</b></div>
+<div class="stat">Prediction Tests<b id="tests">0</b></div>
+</div>
+</div>
+
+<div class="panel">
+<h2>ADD NEW ROUND</h2>
+<input id="period" placeholder="Period ID">
+<input id="result" type="number" min="0" max="9" placeholder="Result (0-9)">
+<button onclick="addRound()">ADD ROUND</button>
+<p class="muted">केवल वास्तविक History देखकर रिजल्ट डालें। एक Period दोबारा नहीं जोड़ सकते।</p>
+</div>
+
+<div class="panel">
+<h2>NUMBER FREQUENCY</h2>
+<div class="grid" id="frequency"></div>
+</div>
+
+<div class="panel">
+<h2>BIG / SMALL ANALYSIS</h2>
+<p id="analysis">अभी रिकॉर्ड उपलब्ध नहीं हैं।</p>
+<p id="recent"></p>
+</div>
+
+<div class="panel">
+<h2>PREDICTION TESTING</h2>
+<p class="muted">यह टेस्ट केवल सांख्यिकीय तुलना है, अगले परिणाम की गारंटी नहीं।</p>
+<div class="row">
+<button onclick="testPrediction('BIG')">TEST BIG</button>
+<button onclick="testPrediction('SMALL')">TEST SMALL</button>
+</div>
+<p id="testResult">अभी कोई टेस्ट नहीं।</p>
+</div>
+
+<div class="panel">
+<h2>ROUND HISTORY</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>Period</th><th>Number</th><th>Size</th></tr></thead>
+<tbody id="history"></tbody>
+</table>
+</div>
+</div>
+
+<div class="panel">
+<h2>BACKUP & DATA</h2>
+<div class="row">
+<button onclick="backup()">DOWNLOAD BACKUP</button>
+<button class="danger" onclick="clearData()">CLEAR ALL</button>
+</div>
+<input type="file" id="restoreFile" accept=".json">
+<button onclick="restore()">RESTORE BACKUP</button>
+</div>
+<p class="muted" style="text-align:center">SUPER WINGO AI • Statistics only • No guaranteed predictions</p>
+</main>
+
+<script>
+let rounds=[];
+let tests=[];
+
+try{
+rounds=JSON.parse(localStorage.getItem("wingoRounds")||"[]");
+tests=JSON.parse(localStorage.getItem("wingoTests")||"[]");
+}catch(e){rounds=[];tests=[];}
+
+function save(){
+localStorage.setItem("wingoRounds",JSON.stringify(rounds));
+localStorage.setItem("wingoTests",JSON.stringify(tests));
+}
+
+function size(n){return n>=5?"BIG":"SMALL";}
+
+function addRound(){
+let p=document.getElementById("period").value.trim();
+let n=Number(document.getElementById("result").value);
+if(!p||document.getElementById("result").value===""){
+alert("Period और Result दोनों डालें");
+return;
+}
+if(!Number.isInteger(n)||n<0||n>9){
+alert("Result 0 से 9 के बीच होना चाहिए");
+return;
+}
+if(rounds.some(r=>r.period===p)){
+alert("यह Period पहले से मौजूद है");
+return;
+}
+rounds.unshift({period:p,number:n,date:new Date().toISOString()});
+save();
+document.getElementById("period").value="";
+document.getElementById("result").value="";
+render();
+}
+
+function render(){
+let big=rounds.filter(r=>r.number>=5).length;
+let small=rounds.length-big;
+document.getElementById("total").textContent=rounds.length;
+document.getElementById("big").textContent=big;
+document.getElementById("small").textContent=small;
+document.getElementById("tests").textContent=tests.length;
+
+let freq=Array(10).fill(0);
+rounds.forEach(r=>freq[r.number]++);
+document.getElementById("frequency").innerHTML=freq.map((v,n)=>
+`<div class="number">${n}<br><b>${v}</b><br><small class="muted">times</small></div>`
+).join("");
+
+let recent=rounds.slice(0,10);
+document.getElementById("analysis").textContent=
+rounds.length?`BIG ${big} (${(big/rounds.length*100).toFixed(1)}%) | SMALL ${small} (${(small/rounds.length*100).toFixed(1)}%)`:"अभी रिकॉर्ड उपलब्ध नहीं हैं।";
+document.getElementById("recent").textContent=
+"Last 10: "+(recent.length?recent.map(r=>r.number).join(" • "):"--");
+
+document.getElementById("history").innerHTML=rounds.map(r=>
+`<tr><td>${escapeHTML(r.period)}</td><td>${r.number}</td><td>${size(r.number)}</td></tr>`
+).join("");
+
+let hits=tests.filter(t=>t.hit).length;
+document.getElementById("testResult").textContent=
+tests.length?`कुल ${tests.length} टेस्ट | सही ${hits} | Accuracy ${(hits/tests.length*100).toFixed(1)}%`:"अभी कोई टेस्ट नहीं।";
+}
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function testPrediction(choice){
+if(!rounds.length){alert("पहले Round जोड़ें");return;}
+let r=rounds[0];
+tests.unshift({choice,period:r.period,hit:size(r.number)===choice});
+save();
+render();
+}
+
+function backup(){
+let blob=new Blob([JSON.stringify({rounds,tests},null,2)],{type:"application/json"});
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="super-wingo-backup.json";
+a.click();
+URL.revokeObjectURL(a.href);
+}
+
+function restore(){
+let file=document.getElementById("restoreFile").files[0];
+if(!file){alert("पहले Backup file चुनें");return;}
+let reader=new FileReader();
+reader.onload=()=>{
+try{
+let data=JSON.parse(reader.result);
+if(!Array.isArray(data.rounds)||!Array.isArray(data.tests))throw Error();
+rounds=data.rounds;
+tests=data.tests;
+save();render();alert("Backup restored");
+}catch(e){alert("गलत Backup file");}
+};
+reader.readAsText(file);
+}
+
+function clearData(){
+if(confirm("सभी Round और Test रिकॉर्ड मिटाएँ?")){
+rounds=[];tests=[];save();render();
+}
+}
+
+render();
+</script>
+</body>
+</html>
