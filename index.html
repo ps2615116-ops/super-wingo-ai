@@ -7,25 +7,23 @@
 <title>SUPER WINGO AI</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:14px;background:#08111f;color:#fff;font-family:Arial,sans-serif}
+body{margin:0;padding:14px;background:#08111f;color:white;font-family:Arial,sans-serif}
 header{text-align:center;padding:12px}
 h1{color:#42d9ff;margin:5px}
-.sub{color:#aab8ca;font-size:13px}
+.sub,.note{color:#aab8ca;font-size:13px;line-height:1.5}
 .card{background:#142238;border:1px solid #29415f;border-radius:13px;padding:15px;margin:12px 0}
 h2{font-size:17px;color:#55dfff;margin:0 0 12px}
+.value{font-size:25px;font-weight:bold;margin:8px 0;overflow-wrap:anywhere}
 .big{color:#ff7777}.small{color:#4de2a1}
-.value{font-size:27px;font-weight:bold;margin:8px 0}
-button{border:0;border-radius:9px;padding:12px;background:#087fca;color:white;font-weight:bold;width:100%;margin-top:9px}
-input,select{width:100%;padding:12px;margin:6px 0;background:#091626;color:white;border:1px solid #45617e;border-radius:8px;font-size:16px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:#0b192b;border-radius:9px;padding:12px;text-align:center}
-.stat b{font-size:22px;display:block;margin-top:5px}
+.stat{background:#0b192b;border-radius:9px;padding:12px;text-align:center;font-size:13px}
+.stat b{font-size:22px;display:block;margin-top:6px}
+button{border:0;border-radius:9px;padding:12px;background:#087fca;color:white;font-weight:bold;width:100%;margin-top:9px}
+button.secondary{background:#354b65}
+input{width:100%;padding:12px;margin:6px 0;background:#091626;color:white;border:1px solid #45617e;border-radius:8px;font-size:16px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:9px 5px;border-bottom:1px solid #34465e;text-align:center}
 th{color:#57dfff}
-.note{font-size:12px;color:#aab8ca;line-height:1.5}
-.green{color:#4de2a1}.red{color:#ff7777}
-button.secondary{background:#354b65}
 </style>
 </head>
 <body>
@@ -35,18 +33,18 @@ button.secondary{background:#354b65}
 </header>
 
 <div class="card">
-<h2>LIVE HISTORY DASHBOARD</h2>
+<h2>HISTORY DASHBOARD</h2>
 <div class="grid">
-<div class="stat">कुल रिकॉर्ड<b id="total">19</b></div>
-<div class="stat">BIG रिकॉर्ड<b id="bigCount">0</b></div>
-<div class="stat">SMALL रिकॉर्ड<b id="smallCount">0</b></div>
+<div class="stat">कुल रिकॉर्ड<b id="total">0</b></div>
+<div class="stat">BIG<b id="bigCount">0</b></div>
+<div class="stat">SMALL<b id="smallCount">0</b></div>
 <div class="stat">Prediction Tests<b id="testCount">0</b></div>
 </div>
 </div>
 
 <div class="card">
 <h2>AI EXPERIMENTAL PREDICTION</h2>
-<div class="note">BIG/SMALL: पिछले 10 रिकॉर्ड के आँकड़ों से। Number: उपलब्ध पिछले 20 रिकॉर्ड की आवृत्ति से। यह केवल ऐतिहासिक परीक्षण है, जीत की गारंटी नहीं।</div>
+<p class="note">BIG/SMALL: पिछले 10 रिकॉर्ड के आँकड़ों से। Number: पिछले 20 रिकॉर्ड की आवृत्ति से। यह केवल ऐतिहासिक परीक्षण है, जीत की गारंटी नहीं।</p>
 <p>अगला Target Period</p>
 <div class="value" id="target">--</div>
 <p>BIG / SMALL अनुमान</p>
@@ -60,7 +58,7 @@ button.secondary{background:#354b65}
 <div class="card">
 <h2>ADD NEW REAL ROUND</h2>
 <label>Period ID</label>
-<input id="periodInput" placeholder="जैसे 20261216100010476">
+<input id="periodInput" placeholder="Period ID">
 <label>Result (0-9)</label>
 <input id="resultInput" type="number" min="0" max="9" placeholder="0 से 9">
 <button onclick="addRound()">ADD ROUND</button>
@@ -98,19 +96,29 @@ button.secondary{background:#354b65}
 <button class="secondary" onclick="downloadBackup()">DOWNLOAD BACKUP</button>
 <input type="file" id="backupFile" accept=".json">
 <button class="secondary" onclick="restoreBackup()">RESTORE BACKUP</button>
-<p class="note">अपना बैकअप सुरक्षित रखें। Restore करने से इस नए ऐप के रिकॉर्ड बदलेंगे।</p>
+<p class="note">बैकअप सुरक्षित रखें। Restore करने से इस ऐप का मौजूदा डेटा बदल जाएगा।</p>
 </div>
 
 <script>
 const KEY="superWingoV2Data";
+const prefix="202612161000";
 
-const initialRounds=[
-["10457",8],["10458",5],["10459",1],["10460",0],
-["10461",6],["10462",2],["10463",4],["10464",9],
-["10465",7],["10466",7],["10467",3],["10468",6],
-["10469",0],["10470",4],["10471",6],["10472",8],
-["10473",7],["10474",9],["10475",1]
-].map(x=>({period:"202612161000"+x[0],number:x[1]}));
+const seedNumbers=[
+8,5,1,0,6,2,4,9,7,7,3,
+6,0,4,6,8,7,9,1,2,8,3,
+2,1,3,0,0,1,7,7,0,9,3
+];
+
+const seedRounds=seedNumbers.map((number,i)=>({
+ period:prefix+String(10457+i),
+ number
+}));
+
+function validRound(r){
+ return r && /^\d+$/.test(String(r.period)) &&
+ Number.isInteger(Number(r.number)) &&
+ Number(r.number)>=0 && Number(r.number)<=9;
+}
 
 let data;
 try{
@@ -118,97 +126,109 @@ try{
 }catch(e){data=null}
 
 if(!data || !Array.isArray(data.rounds)){
- data={rounds:initialRounds,tests:[],pending:null};
- saveData();
+ data={rounds:[],tests:[],pending:null};
 }
+
+if(!Array.isArray(data.tests))data.tests=[];
+
+// Seed history is merged by Period ID; existing test records are retained.
+const merged=new Map();
+(data.rounds||[]).filter(validRound).forEach(r=>{
+ merged.set(String(r.period),{
+  period:String(r.period),number:Number(r.number)
+ });
+});
+seedRounds.forEach(r=>merged.set(r.period,r));
+data.rounds=Array.from(merged.values()).sort((a,b)=>
+ BigInt(a.period)<BigInt(b.period)?-1:1
+);
+
+// Discard a stale pending prediction, such as the old 10392 target.
+const latest=data.rounds[data.rounds.length-1];
+const correctNext=latest?(BigInt(latest.period)+1n).toString():"";
+if(data.pending && data.pending.targetPeriod!==correctNext){
+ data.pending=null;
+}
+saveData();
 
 function saveData(){
  localStorage.setItem(KEY,JSON.stringify(data));
 }
-
 function sizeOf(n){return n>=5?"BIG":"SMALL"}
-
 function nextPeriod(){
- if(!data.rounds.length)return "20261216100010457";
- let latest=data.rounds.reduce((a,b)=>
- BigInt(a.period)>BigInt(b.period)?a:b);
+ if(!data.rounds.length)return "";
+ const latest=data.rounds[data.rounds.length-1];
  return (BigInt(latest.period)+1n).toString();
 }
-
 function predictions(){
- let rounds=[...data.rounds].sort((a,b)=>
- BigInt(a.period)<BigInt(b.period)?1:-1);
+ const recent=[...data.rounds].reverse();
+ const last10=recent.slice(0,10);
+ const big=last10.filter(r=>sizeOf(r.number)==="BIG").length;
+ const small=last10.length-big;
+ const size=big===small?"TIE":big>small?"BIG":"SMALL";
 
- let last10=rounds.slice(0,10);
- let big=last10.filter(r=>sizeOf(r.number)==="BIG").length;
- let small=last10.length-big;
- let size=big===small?"TIE":big>small?"BIG":"SMALL";
-
- let last20=rounds.slice(0,20);
- let counts=Array(10).fill(0);
+ const last20=recent.slice(0,20);
+ const counts=Array(10).fill(0);
  last20.forEach(r=>counts[r.number]++);
- let max=Math.max(...counts);
- let candidates=counts.map((v,i)=>v===max?i:-1).filter(v=>v>=0);
- let number=candidates.length?candidates[0]:null;
-
- if(candidates.length>1){
-  for(let r of last20){
+ const max=Math.max(0,...counts);
+ const candidates=counts.map((v,i)=>v===max?i:-1).filter(v=>v>=0);
+ let number=null;
+ if(candidates.length){
+  number=candidates[0];
+  for(const r of last20){
    if(candidates.includes(r.number)){number=r.number;break}
   }
  }
- return {size,number,big,small};
+ return {size,number,big,small,counts};
 }
-
 function savePrediction(){
  if(data.pending){
   alert("एक Prediction पहले से सेव है। पहले उसका वास्तविक रिजल्ट डालें।");
   return;
  }
- if(data.rounds.length<1){
-  alert("पहले वास्तविक रिकॉर्ड जोड़ें।");return;
- }
- let p=predictions();
+ const p=predictions();
  if(p.size==="TIE"){
-  alert("पिछले 10 रिकॉर्ड में BIG और SMALL बराबर हैं। अभी Size Prediction नहीं बनेगा।");
+  alert("पिछले 10 रिकॉर्ड में BIG और SMALL बराबर हैं। अभी Prediction सेव नहीं होगा।");
+  return;
+ }
+ if(p.number===null){
+  alert("नंबर Prediction के लिए रिकॉर्ड उपलब्ध नहीं हैं।");
   return;
  }
  data.pending={
   targetPeriod:nextPeriod(),
   size:p.size,
   number:p.number,
-  basedOnPeriod:data.rounds.reduce((a,b)=>
-   BigInt(a.period)>BigInt(b.period)?a:b).period
+  basedOnPeriod:data.rounds[data.rounds.length-1].period
  };
- saveData();render();
+ saveData();
+ render();
 }
-
 function addRound(){
- let period=document.getElementById("periodInput").value.trim();
- let raw=document.getElementById("resultInput").value.trim();
+ const period=document.getElementById("periodInput").value.trim();
+ const raw=document.getElementById("resultInput").value.trim();
  if(!/^\d{10,30}$/.test(period)){
   alert("सही Period ID डालें।");return;
  }
  if(raw==="" || !/^[0-9]$/.test(raw)){
   alert("Result 0 से 9 के बीच डालें।");return;
  }
- let number=Number(raw);
  if(data.rounds.some(r=>r.period===period)){
   alert("यह Period पहले से मौजूद है।");return;
  }
- let expected=nextPeriod();
+ const expected=nextPeriod();
  if(period!==expected){
-  alert("अगला सही Period "+expected+" होना चाहिए। पुराने या बीच के Period को जोड़ने से पहले History क्रम जाँचें।");
+  alert("अगला सही Period "+expected+" होना चाहिए।");
   return;
  }
- let actualSize=sizeOf(number);
- let testResult=null;
-
+ const number=Number(raw);
+ if(data.pending && period!==data.pending.targetPeriod){
+  alert("Saved Prediction का Target "+data.pending.targetPeriod+" है।");
+  return;
+ }
  if(data.pending){
-  if(period!==data.pending.targetPeriod){
-   alert("Saved Prediction का Target "+data.pending.targetPeriod+" है।");
-   return;
-  }
-  testResult={
+  const actualSize=sizeOf(number);
+  data.tests.push({
    period,
    predictedSize:data.pending.size,
    actualSize,
@@ -216,86 +236,98 @@ function addRound(){
    predictedNumber:data.pending.number,
    actualNumber:number,
    numberHit:data.pending.number===number
-  };
-  data.tests.push(testResult);
+  });
   data.pending=null;
  }
  data.rounds.push({period,number});
  saveData();
- document.getElementById("periodInput").value=nextPeriod();
+ document.getElementById("periodInput").value="";
  document.getElementById("resultInput").value="";
  render();
- alert(testResult?"रिजल्ट जुड़ गया और Prediction टेस्ट हो गया।":"रिजल्ट सफलतापूर्वक जुड़ गया।");
+ alert("वास्तविक रिजल्ट जुड़ गया।");
 }
-
 function render(){
- data.rounds.sort((a,b)=>BigInt(a.period)<BigInt(b.period)?-1:1);
- let big=data.rounds.filter(r=>sizeOf(r.number)==="BIG").length;
- let small=data.rounds.length-big;
- document.getElementById("total").textContent=data.rounds.length;
+ const rounds=data.rounds;
+ const big=rounds.filter(r=>sizeOf(r.number)==="BIG").length;
+ const small=rounds.length-big;
+ document.getElementById("total").textContent=rounds.length;
  document.getElementById("bigCount").textContent=big;
  document.getElementById("smallCount").textContent=small;
  document.getElementById("testCount").textContent=data.tests.length;
 
- let p=predictions();
+ const p=predictions();
  document.getElementById("target").textContent=nextPeriod();
  document.getElementById("sizePrediction").textContent=p.size;
- document.getElementById("sizePrediction").className="value "+(p.size==="BIG"?"big":"small");
- document.getElementById("numberPrediction").textContent=p.number===null?"--":p.number;
+ document.getElementById("sizePrediction").className=
+  "value "+(p.size==="BIG"?"big":"small");
+ document.getElementById("numberPrediction").textContent=
+  p.number===null?"--":p.number;
 
  document.getElementById("pendingText").textContent=data.pending?
- "Target "+data.pending.targetPeriod+" का इंतजार है। आधार Period: "+data.pending.basedOnPeriod:
- "अभी Prediction सेव नहीं है।";
+  "Target "+data.pending.targetPeriod+" का इंतजार है। आधार Period: "+data.pending.basedOnPeriod:
+  "अभी Prediction सेव नहीं है।";
 
- let sc=data.tests.filter(t=>t.sizeHit).length;
- let nc=data.tests.filter(t=>t.numberHit).length;
- let n=data.tests.length;
+ const tests=data.tests;
+ const sizeTests=tests.filter(t=>typeof t.sizeHit==="boolean");
+ const numberTests=tests.filter(t=>typeof t.numberHit==="boolean");
+ const sc=sizeTests.filter(t=>t.sizeHit).length;
+ const nc=numberTests.filter(t=>t.numberHit).length;
  document.getElementById("sizeCorrect").textContent=sc;
  document.getElementById("numberCorrect").textContent=nc;
- document.getElementById("sizeAccuracy").textContent=n?(sc/n*100).toFixed(1)+"%":"0%";
- document.getElementById("numberAccuracy").textContent=n?(nc/n*100).toFixed(1)+"%":"0%";
+ document.getElementById("sizeAccuracy").textContent=
+  sizeTests.length?(sc/sizeTests.length*100).toFixed(1)+"%":"0%";
+ document.getElementById("numberAccuracy").textContent=
+  numberTests.length?(nc/numberTests.length*100).toFixed(1)+"%":"0%";
  document.getElementById("testSummary").textContent=
- "BIG/SMALL टेस्ट: "+n+" | सही: "+sc+" | गलत: "+(n-sc)+
- " | Number सही: "+nc;
+  "BIG/SMALL टेस्ट: "+sizeTests.length+
+  " | सही: "+sc+" | गलत: "+(sizeTests.length-sc)+
+  " | Number टेस्ट: "+numberTests.length+
+  " | सही: "+nc;
 
- let last=data.rounds.slice(-10).reverse();
- let html="<p>BIG: "+p.big+" | SMALL: "+p.small+"</p>";
- html+="<p>नंबर आवृत्ति (पिछले अधिकतम 20):</p><p>";
+ const last10=[...rounds].reverse().slice(0,10);
  let counts=Array(10).fill(0);
- data.rounds.slice(-20).forEach(r=>counts[r.number]++);
- html+=counts.map((v,i)=>i+":"+v).join(" &nbsp; | &nbsp; ");
- html+="</p>";
- document.getElementById("analysis").innerHTML=html;
+ [...rounds].reverse().slice(0,20).forEach(r=>counts[r.number]++);
+ document.getElementById("analysis").innerHTML=
+  "<p>पिछले 10: BIG "+p.big+" | SMALL "+p.small+"</p>"+
+  "<p>पिछले अधिकतम 20 रिकॉर्ड में नंबर की आवृत्ति:</p>"+
+  "<p>"+counts.map((v,i)=>i+": "+v).join(" &nbsp; | &nbsp; ")+"</p>";
 
- document.getElementById("history").innerHTML=data.rounds.slice().reverse().map(r=>
- "<tr><td>"+r.period+"</td><td>"+r.number+"</td><td class='"+(sizeOf(r.number)==="BIG"?"big":"small")+"'>"+sizeOf(r.number)+"</td></tr>"
- ).join("");
-
- document.getElementById("periodInput").placeholder=nextPeriod();
+ document.getElementById("history").innerHTML=
+  [...rounds].reverse().map(r=>
+   "<tr><td>"+r.period+"</td><td>"+r.number+"</td><td class='"+
+   (sizeOf(r.number)==="BIG"?"big":"small")+"'>"+
+   sizeOf(r.number)+"</td></tr>"
+  ).join("");
 }
 function downloadBackup(){
- let blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
- let url=URL.createObjectURL(blob);
- let a=document.createElement("a");
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
  a.href=url;a.download="super-wingo-backup.json";a.click();
  URL.revokeObjectURL(url);
 }
 function restoreBackup(){
- let file=document.getElementById("backupFile").files[0];
+ const file=document.getElementById("backupFile").files[0];
  if(!file){alert("पहले Backup JSON फाइल चुनें।");return}
- let reader=new FileReader();
+ const reader=new FileReader();
  reader.onload=()=>{
   try{
-   let d=JSON.parse(reader.result);
+   const d=JSON.parse(reader.result);
    if(!Array.isArray(d.rounds)||!Array.isArray(d.tests))throw Error();
+   if(!d.rounds.every(validRound))throw Error();
    data={rounds:d.rounds,tests:d.tests,pending:d.pending||null};
-   saveData();render();alert("Backup Restore हो गया।");
+   const map=new Map(data.rounds.map(r=>[String(r.period),r]));
+   seedRounds.forEach(r=>map.set(r.period,r));
+   data.rounds=Array.from(map.values()).sort((a,b)=>
+    BigInt(a.period)<BigInt(b.period)?-1:1);
+   if(data.pending && data.pending.targetPeriod!==nextPeriod())data.pending=null;
+   saveData();render();
+   alert("Backup Restore हो गया।");
   }catch(e){alert("यह सही Wingo Backup फाइल नहीं है।")}
  };
  reader.readAsText(file);
 }
 render();
-document.getElementById("periodInput").placeholder=nextPeriod();
 </script>
 </body>
 </html>
