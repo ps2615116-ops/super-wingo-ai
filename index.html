@@ -44,7 +44,7 @@ th{color:#57dfff}
 
 <div class="card">
 <h2>AI EXPERIMENTAL PREDICTION</h2>
-<p class="note">BIG/SMALL: पिछले 10 रिकॉर्ड के आँकड़ों से। Number: पिछले 20 रिकॉर्ड की आवृत्ति से। यह केवल ऐतिहासिक परीक्षण है, जीत की गारंटी नहीं।</p>
+<p class="note">BIG/SMALL: पिछले 10 रिकॉर्ड के आँकड़ों से। Number: पिछले 33 रिकॉर्ड की आवृत्ति से शीर्ष 6 नंबरों में से एक नंबर चुना जाता है। यह केवल ऐतिहासिक परीक्षण है, जीत की गारंटी नहीं।</p>
 <p>अगला Target Period</p>
 <div class="value" id="target">--</div>
 <p>BIG / SMALL अनुमान</p>
@@ -128,10 +128,8 @@ try{
 if(!data || !Array.isArray(data.rounds)){
  data={rounds:[],tests:[],pending:null};
 }
-
 if(!Array.isArray(data.tests))data.tests=[];
 
-// Seed history is merged by Period ID; existing test records are retained.
 const merged=new Map();
 (data.rounds||[]).filter(validRound).forEach(r=>{
  merged.set(String(r.period),{
@@ -139,11 +137,11 @@ const merged=new Map();
  });
 });
 seedRounds.forEach(r=>merged.set(r.period,r));
+
 data.rounds=Array.from(merged.values()).sort((a,b)=>
  BigInt(a.period)<BigInt(b.period)?-1:1
 );
 
-// Discard a stale pending prediction, such as the old 10392 target.
 const latest=data.rounds[data.rounds.length-1];
 const correctNext=latest?(BigInt(latest.period)+1n).toString():"";
 if(data.pending && data.pending.targetPeriod!==correctNext){
@@ -154,33 +152,62 @@ saveData();
 function saveData(){
  localStorage.setItem(KEY,JSON.stringify(data));
 }
-function sizeOf(n){return n>=5?"BIG":"SMALL"}
+
+function sizeOf(n){
+ return n>=5?"BIG":"SMALL";
+}
+
 function nextPeriod(){
  if(!data.rounds.length)return "";
  const latest=data.rounds[data.rounds.length-1];
  return (BigInt(latest.period)+1n).toString();
 }
+
 function predictions(){
  const recent=[...data.rounds].reverse();
+
  const last10=recent.slice(0,10);
  const big=last10.filter(r=>sizeOf(r.number)==="BIG").length;
  const small=last10.length-big;
  const size=big===small?"TIE":big>small?"BIG":"SMALL";
 
- const last20=recent.slice(0,20);
+ // पिछले 33 रिकॉर्ड की नंबर आवृत्ति
+ const last33=recent.slice(0,33);
  const counts=Array(10).fill(0);
- last20.forEach(r=>counts[r.number]++);
- const max=Math.max(0,...counts);
- const candidates=counts.map((v,i)=>v===max?i:-1).filter(v=>v>=0);
- let number=null;
- if(candidates.length){
-  number=candidates[0];
-  for(const r of last20){
-   if(candidates.includes(r.number)){number=r.number;break}
+ const latestIndex=Array(10).fill(999);
+
+ last33.forEach((r,i)=>{
+  counts[r.number]++;
+  if(latestIndex[r.number]===999){
+   latestIndex[r.number]=i;
   }
- }
- return {size,number,big,small,counts};
+ });
+
+ // अधिक आवृत्ति और हाल की उपस्थिति के आधार पर क्रम
+ const ranked=counts.map((count,n)=>({
+  number:n,
+  count,
+  recent:latestIndex[n]
+ })).sort((a,b)=>
+  b.count-a.count || a.recent-b.recent
+ );
+
+ // शीर्ष 6 में से Target Period के अनुसार चयन
+ const pool=ranked.slice(0,6);
+ const target=BigInt(nextPeriod()||"0");
+ const selected=pool.length?
+  pool[Number(target%BigInt(pool.length))]:null;
+
+ return {
+  size,
+  number:selected?selected.number:null,
+  big,
+  small,
+  counts,
+  ranked
+ };
 }
+
 function savePrediction(){
  if(data.pending){
   alert("एक Prediction पहले से सेव है। पहले उसका वास्तविक रिजल्ट डालें।");
@@ -204,28 +231,37 @@ function savePrediction(){
  saveData();
  render();
 }
+
 function addRound(){
  const period=document.getElementById("periodInput").value.trim();
  const raw=document.getElementById("resultInput").value.trim();
+
  if(!/^\d{10,30}$/.test(period)){
-  alert("सही Period ID डालें।");return;
+  alert("सही Period ID डालें।");
+  return;
  }
  if(raw==="" || !/^[0-9]$/.test(raw)){
-  alert("Result 0 से 9 के बीच डालें।");return;
+  alert("Result 0 से 9 के बीच डालें।");
+  return;
  }
  if(data.rounds.some(r=>r.period===period)){
-  alert("यह Period पहले से मौजूद है।");return;
+  alert("यह Period पहले से मौजूद है।");
+  return;
  }
+
  const expected=nextPeriod();
  if(period!==expected){
   alert("अगला सही Period "+expected+" होना चाहिए।");
   return;
  }
+
  const number=Number(raw);
+
  if(data.pending && period!==data.pending.targetPeriod){
   alert("Saved Prediction का Target "+data.pending.targetPeriod+" है।");
   return;
  }
+
  if(data.pending){
   const actualSize=sizeOf(number);
   data.tests.push({
@@ -239,27 +275,34 @@ function addRound(){
   });
   data.pending=null;
  }
+
  data.rounds.push({period,number});
  saveData();
+
  document.getElementById("periodInput").value="";
  document.getElementById("resultInput").value="";
  render();
+
  alert("वास्तविक रिजल्ट जुड़ गया।");
 }
+
 function render(){
  const rounds=data.rounds;
  const big=rounds.filter(r=>sizeOf(r.number)==="BIG").length;
  const small=rounds.length-big;
+
  document.getElementById("total").textContent=rounds.length;
  document.getElementById("bigCount").textContent=big;
  document.getElementById("smallCount").textContent=small;
  document.getElementById("testCount").textContent=data.tests.length;
 
  const p=predictions();
+
  document.getElementById("target").textContent=nextPeriod();
  document.getElementById("sizePrediction").textContent=p.size;
  document.getElementById("sizePrediction").className=
   "value "+(p.size==="BIG"?"big":"small");
+
  document.getElementById("numberPrediction").textContent=
   p.number===null?"--":p.number;
 
@@ -272,25 +315,29 @@ function render(){
  const numberTests=tests.filter(t=>typeof t.numberHit==="boolean");
  const sc=sizeTests.filter(t=>t.sizeHit).length;
  const nc=numberTests.filter(t=>t.numberHit).length;
+
  document.getElementById("sizeCorrect").textContent=sc;
  document.getElementById("numberCorrect").textContent=nc;
+
  document.getElementById("sizeAccuracy").textContent=
   sizeTests.length?(sc/sizeTests.length*100).toFixed(1)+"%":"0%";
+
  document.getElementById("numberAccuracy").textContent=
   numberTests.length?(nc/numberTests.length*100).toFixed(1)+"%":"0%";
+
  document.getElementById("testSummary").textContent=
   "BIG/SMALL टेस्ट: "+sizeTests.length+
   " | सही: "+sc+" | गलत: "+(sizeTests.length-sc)+
   " | Number टेस्ट: "+numberTests.length+
   " | सही: "+nc;
 
- const last10=[...rounds].reverse().slice(0,10);
- let counts=Array(10).fill(0);
- [...rounds].reverse().slice(0,20).forEach(r=>counts[r.number]++);
+ const counts=p.counts;
  document.getElementById("analysis").innerHTML=
   "<p>पिछले 10: BIG "+p.big+" | SMALL "+p.small+"</p>"+
-  "<p>पिछले अधिकतम 20 रिकॉर्ड में नंबर की आवृत्ति:</p>"+
-  "<p>"+counts.map((v,i)=>i+": "+v).join(" &nbsp; | &nbsp; ")+"</p>";
+  "<p>पिछले 33 रिकॉर्ड में नंबर की आवृत्ति:</p>"+
+  "<p>"+counts.map((v,i)=>i+": "+v).join(" &nbsp; | &nbsp; ")+"</p>"+
+  "<p>चयन के लिए शीर्ष 6 नंबर: "+
+  p.ranked.slice(0,6).map(x=>x.number).join(", ")+"</p>";
 
  document.getElementById("history").innerHTML=
   [...rounds].reverse().map(r=>
@@ -299,34 +346,59 @@ function render(){
    sizeOf(r.number)+"</td></tr>"
   ).join("");
 }
+
 function downloadBackup(){
- const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const blob=new Blob([JSON.stringify(data,null,2)],{
+  type:"application/json"
+ });
  const url=URL.createObjectURL(blob);
  const a=document.createElement("a");
- a.href=url;a.download="super-wingo-backup.json";a.click();
+ a.href=url;
+ a.download="super-wingo-backup.json";
+ a.click();
  URL.revokeObjectURL(url);
 }
+
 function restoreBackup(){
  const file=document.getElementById("backupFile").files[0];
- if(!file){alert("पहले Backup JSON फाइल चुनें।");return}
+ if(!file){
+  alert("पहले Backup JSON फाइल चुनें।");
+  return;
+ }
  const reader=new FileReader();
  reader.onload=()=>{
   try{
    const d=JSON.parse(reader.result);
    if(!Array.isArray(d.rounds)||!Array.isArray(d.tests))throw Error();
    if(!d.rounds.every(validRound))throw Error();
-   data={rounds:d.rounds,tests:d.tests,pending:d.pending||null};
+
+   data={
+    rounds:d.rounds,
+    tests:d.tests,
+    pending:d.pending||null
+   };
+
    const map=new Map(data.rounds.map(r=>[String(r.period),r]));
    seedRounds.forEach(r=>map.set(r.period,r));
+
    data.rounds=Array.from(map.values()).sort((a,b)=>
-    BigInt(a.period)<BigInt(b.period)?-1:1);
-   if(data.pending && data.pending.targetPeriod!==nextPeriod())data.pending=null;
-   saveData();render();
+    BigInt(a.period)<BigInt(b.period)?-1:1
+   );
+
+   if(data.pending && data.pending.targetPeriod!==nextPeriod()){
+    data.pending=null;
+   }
+
+   saveData();
+   render();
    alert("Backup Restore हो गया।");
-  }catch(e){alert("यह सही Wingo Backup फाइल नहीं है।")}
+  }catch(e){
+   alert("यह सही Wingo Backup फाइल नहीं है।");
+  }
  };
  reader.readAsText(file);
 }
+
 render();
 </script>
 </body>
